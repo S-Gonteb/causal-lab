@@ -1,2 +1,5 @@
 streamlit
 numpy
+scipy
+plotly
+pytest
