@@ -14,6 +14,7 @@ page = st.navigation(
         st.Page("views/peeking_page.py", title="Peeking Lab", icon=":material/visibility:"),
         st.Page("views/power_page.py", title="Power & Sample Size", icon=":material/bolt:"),
         st.Page("views/cuped_page.py", title="CUPED Lab", icon=":material/tune:"),
+        st.Page("views/uplift_page.py", title="Uplift Lab", icon=":material/trending_up:"),
     ]
 )
 page.run()

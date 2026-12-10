@@ -51,6 +51,15 @@ with st.sidebar:
         step=0.01,
         format="%.2f",
     )
+    seed = int(
+        st.number_input(
+            "Simulation Seed",
+            min_value=1,
+            max_value=9999,
+            value=42,
+            step=1,
+        )
+    )
 
 
 @st.cache_data
@@ -60,6 +69,7 @@ def run_cached_cuped(
     true_lift: float,
     std: float,
     alpha: float,
+    seed: int,
 ) -> CupedResult:
     return simulate_cuped_experiment(
         n_per_arm=n_per_arm,
@@ -68,7 +78,7 @@ def run_cached_cuped(
         baseline_mean=100.0,
         std=std,
         alpha=alpha,
-        seed=42,
+        seed=seed,
     )
 
 
@@ -78,6 +88,7 @@ result = run_cached_cuped(
     true_lift=true_lift,
     std=std,
     alpha=alpha,
+    seed=seed,
 )
 
 col1, col2, col3 = st.columns(3)
