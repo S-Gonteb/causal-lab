@@ -1,5 +1,3 @@
-"""Tests for the peeking bias simulation engine."""
-
 import sys
 from pathlib import Path
 
@@ -9,14 +7,12 @@ from causal_lab.peeking import simulate_peeking
 
 
 def test_single_peek_all_fprs_equal() -> None:
-    """With a single peek, fixed, naive, and sequential FPRs must match."""
     result = simulate_peeking(n_simulations=3000, n_peeks=1, alpha=0.05, seed=42)
     assert result.fixed_fpr == result.naive_peeking_fpr
     assert result.fixed_fpr == result.sequential_fpr
 
 
 def test_peeking_inflation_and_obrien_fleming_control() -> None:
-    """With 10 peeks, naive peeking inflates FPR while O'Brien-Fleming controls it."""
     result = simulate_peeking(
         n_simulations=3000,
         n_peeks=10,

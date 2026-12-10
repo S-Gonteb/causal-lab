@@ -1,5 +1,3 @@
-"""Vectorized A/A peeking bias and sequential alpha-spending simulator."""
-
 from dataclasses import dataclass
 
 import numpy as np
@@ -8,8 +6,6 @@ from scipy.stats import norm
 
 @dataclass(frozen=True)
 class PeekingSimulationResult:
-    """Results from simulating repeated peeking under a true null hypothesis."""
-
     fixed_fpr: float
     naive_peeking_fpr: float
     sequential_fpr: float
@@ -27,11 +23,6 @@ def simulate_peeking(
     alpha: float = 0.05,
     seed: int = 42,
 ) -> PeekingSimulationResult:
-    """Simulate A/A tests with repeated peeking under Y_A, Y_B ~ N(0, 1).
-
-    Uses exact batch-sum increments between evenly spaced checkpoints so
-    simulations run in milliseconds without materializing per-observation arrays.
-    """
     if n_simulations < 1:
         raise ValueError("n_simulations must be at least 1")
     if n_peeks < 1:
