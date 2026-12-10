@@ -95,31 +95,60 @@ def _encode_features(
     x_train_df: pd.DataFrame,
     x_test_df: pd.DataFrame,
 ) -> tuple[np.ndarray, np.ndarray]:
-    cat_cols = [
-        col
-        for col in x_train_df.columns
-        if x_train_df[col].dtype == object or str(x_train_df[col].dtype) == "category"
-    ]
+    cat_cols = list(x_train_df.select_dtypes(exclude=["number", "bool"]).columns)
     num_cols = [col for col in x_train_df.columns if col not in cat_cols]
 
     if not cat_cols:
         return (
-            x_train_df[num_cols].to_numpy(dtype=float),
-            x_test_df[num_cols].to_numpy(dtype=float),
+            np.asarray(
+                x_train_df[num_cols].to_numpy(dtype=np.float64, na_value=np.nan),
+                dtype=np.float64,
+            ),
+            np.asarray(
+                x_test_df[num_cols].to_numpy(dtype=np.float64, na_value=np.nan),
+                dtype=np.float64,
+            ),
         )
 
-    transformer = ColumnTransformer(
-        transformers=[
-            ("num", "passthrough", num_cols),
-            (
-                "cat",
-                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
-                cat_cols,
+    x_train_clean = x_train_df.copy()
+    x_test_clean = x_test_df.copy()
+    for col in num_cols:
+        x_train_clean[col] = x_train_clean[col].to_numpy(
+            dtype=np.float64, na_value=np.nan
+        )
+        x_test_clean[col] = x_test_clean[col].to_numpy(
+            dtype=np.float64, na_value=np.nan
+        )
+    for col in cat_cols:
+        x_train_clean[col] = (
+            x_train_clean[col].astype(object).where(x_train_clean[col].notna(), None)
+        )
+        x_test_clean[col] = (
+            x_test_clean[col].astype(object).where(x_test_clean[col].notna(), None)
+        )
+
+    transformers: list[tuple[str, object, list[str]]] = []
+    if num_cols:
+        transformers.append(("num", "passthrough", num_cols))
+    transformers.append(
+        (
+            "cat",
+            OneHotEncoder(
+                handle_unknown="ignore",
+                sparse_output=False,
+                dtype=float,
             ),
-        ]
+            cat_cols,
+        )
     )
-    x_train_encoded = np.asarray(transformer.fit_transform(x_train_df), dtype=float)
-    x_test_encoded = np.asarray(transformer.transform(x_test_df), dtype=float)
+
+    transformer = ColumnTransformer(transformers=transformers)
+    x_train_encoded = np.asarray(
+        transformer.fit_transform(x_train_clean), dtype=np.float64
+    )
+    x_test_encoded = np.asarray(
+        transformer.transform(x_test_clean), dtype=np.float64
+    )
     return x_train_encoded, x_test_encoded
 
 
@@ -150,12 +179,15 @@ def fit_predict_uplift_models(
     x_test: np.ndarray,
     seed: int = 42,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    x_train_matrix = np.asarray(x_train, dtype=np.float64)
+    x_test_matrix = np.asarray(x_test, dtype=np.float64)
+
     treat_mask = t_train == 1
     ctrl_mask = t_train == 0
 
-    x_train_t = x_train[treat_mask]
+    x_train_t = x_train_matrix[treat_mask]
     y_train_t = y_train[treat_mask]
-    x_train_c = x_train[ctrl_mask]
+    x_train_c = x_train_matrix[ctrl_mask]
     y_train_c = y_train[ctrl_mask]
 
     common_params = dict(
@@ -172,8 +204,8 @@ def fit_predict_uplift_models(
     mu1_model.fit(x_train_t, y_train_t)
     mu0_model.fit(x_train_c, y_train_c)
 
-    mu1_test = mu1_model.predict_proba(x_test)[:, 1]
-    mu0_test = mu0_model.predict_proba(x_test)[:, 1]
+    mu1_test = mu1_model.predict_proba(x_test_matrix)[:, 1]
+    mu0_test = mu0_model.predict_proba(x_test_matrix)[:, 1]
     t_learner_scores = mu1_test - mu0_test
 
     imputed_d1 = y_train_t - mu0_model.predict_proba(x_train_t)[:, 1]
@@ -186,13 +218,13 @@ def fit_predict_uplift_models(
 
     propensity_g = float(np.mean(t_train))
     x_learner_scores = (
-        propensity_g * tau0_model.predict(x_test)
-        + (1.0 - propensity_g) * tau1_model.predict(x_test)
+        propensity_g * tau0_model.predict(x_test_matrix)
+        + (1.0 - propensity_g) * tau1_model.predict(x_test_matrix)
     )
 
     response_model = HistGradientBoostingClassifier(**common_params)
-    response_model.fit(x_train, y_train)
-    response_scores = response_model.predict_proba(x_test)[:, 1]
+    response_model.fit(x_train_matrix, y_train)
+    response_scores = response_model.predict_proba(x_test_matrix)[:, 1]
 
     return t_learner_scores, x_learner_scores, response_scores
 

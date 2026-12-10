@@ -105,3 +105,45 @@ def test_compute_qini_curve_boundaries_and_random_vs_oracle() -> None:
     assert oracle_gains[0] == 0.0
     assert oracle_qini > 0.01
     assert oracle_qini > random_qini
+
+
+def test_evaluate_uplift_dataframe_handles_pandas_string_dtype() -> None:
+    synth_df, _ = generate_synthetic_uplift_data(n=2000, seed=42)
+    rng = np.random.default_rng(42)
+    df = synth_df.copy()
+    df["history_segment"] = rng.choice(
+        ["1) $0 - $100", "2) $100 - $200", "3) $200 - $350", "5) $500 - $750"],
+        size=len(df),
+    )
+    df["zip_code"] = rng.choice(["Urban", "Suburban", "Rural"], size=len(df))
+    df["channel"] = rng.choice(["Phone", "Web", "Multichannel"], size=len(df))
+
+    string_cols = ["history_segment", "zip_code", "channel", "segment_persona"]
+    for col in string_cols:
+        df[col] = df[col].astype("string")
+
+    feature_cols = [
+        *SYNTHETIC_FEATURE_COLS,
+        "history_segment",
+        "zip_code",
+        "channel",
+    ]
+    segment_cols = ["history_segment", "zip_code", "channel", "segment_persona"]
+
+    result, test_idx, t_scores, x_scores = evaluate_uplift_dataframe(
+        df=df,
+        feature_cols=feature_cols,
+        treatment_col="treatment",
+        outcome_col="outcome",
+        segment_cols=segment_cols,
+        learner="x_learner",
+        seed=42,
+    )
+
+    assert len(test_idx) == result.test_size
+    assert t_scores.dtype == np.float64
+    assert x_scores.dtype == np.float64
+    assert np.all(np.isfinite(t_scores))
+    assert np.all(np.isfinite(x_scores))
+    assert "history_segment" in result.segment_cate
+    assert "3) $200 - $350" in set(result.segment_cate["history_segment"]["segment"])
